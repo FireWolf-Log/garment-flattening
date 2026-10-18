@@ -7,6 +7,7 @@
  */
 
 #include <igl/readOBJ.h>
+#include <igl/writeOBJ.h>
 #include <igl/doublearea.h>
 
 #include "param/metrics.h"

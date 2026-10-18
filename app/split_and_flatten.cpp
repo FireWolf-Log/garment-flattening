@@ -6,6 +6,8 @@
  * 
  */
 
+#include <iostream>
+#include <fstream>
 #include <igl/readOBJ.h>
 #include <igl/writeOBJ.h>
 #include <igl/readPLY.h>

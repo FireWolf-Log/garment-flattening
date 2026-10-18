@@ -9,6 +9,8 @@
 #include <igl/opengl/glfw/imgui/ImGuiHelpers.h>
 #include <igl/opengl/glfw/imgui/ImGuiMenu.h>
 #include <igl/readOBJ.h>
+#include <igl/readPLY.h>
+#include <igl/writeOBJ.h>
 #include <igl/avg_edge_length.h>
 
 #include "cut_on_plane.h"

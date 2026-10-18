@@ -248,13 +248,10 @@ void cutMeshOnPlane(const Eigen::MatrixXd& V,
     //igl::slice_mask(WE,(WE.array().col(0) != WE.array().col(1)).eval(), 1, WE);
     
 
-    Eigen::MatrixXd V_cut3;
-    Eigen::MatrixXi F_cut3;
+    Eigen::MatrixXd V_cut3 = SV;
+    Eigen::MatrixXi F_cut3 = SF;
     Eigen::VectorXi corres;
-    igl::cut_mesh<Eigen::Matrix<double, -1, -1, 0, -1, -1>, // ambiguous if template not specified
-                  Eigen::Matrix<int, -1, -1, 0, -1, -1>, 
-                  Eigen::Matrix<int, -1, -1, 0, -1, -1>, 
-                  Eigen::Matrix<int, -1, 1, 0, -1, 1> >(SV, SF, cuts2, V_cut3, F_cut3, corres);
+    igl::cut_mesh(V_cut3, F_cut3, cuts2, corres);
 
     // Find pairs of new vertices that map to the same old vertex 
     Eigen::VectorXi pointed_at_by = Eigen::VectorXi::Constant(V_cut3.rows(), -1); 
