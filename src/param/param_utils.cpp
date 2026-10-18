@@ -174,38 +174,39 @@ Eigen::VectorXd vertices2dToVector(const Eigen::MatrixXd& V){
 }
 
 Eigen::Vector3d barycentricCoords(const Eigen::RowVector3d& p, const Eigen::RowVector3d& a, 
-                                         const Eigen::RowVector3d& b, const Eigen::RowVector3d& c){
+                                  const Eigen::RowVector3d& b, const Eigen::RowVector3d& c){
     Eigen::RowVector3d v0 = b - a;
     Eigen::RowVector3d v1 = c - a;
     Eigen::RowVector3d v2 = p - a;
-    float d00 = v0.dot(v0);
-    float d01 = v0.dot(v1);
-    float d11 = v1.dot(v1);
-    float d20 = v2.dot(v0);
-    float d21 = v2.dot(v1);
-    float denom = d00 * d11 - d01 * d01;
+    double d00 = v0.dot(v0);
+    double d01 = v0.dot(v1);
+    double d11 = v1.dot(v1);
+    double d20 = v2.dot(v0);
+    double d21 = v2.dot(v1);
+    double denom = d00 * d11 - d01 * d01;
+    if (std::abs(denom) < 1e-12) {
+        return Eigen::Vector3d(1.0/3.0, 1.0/3.0, 1.0/3.0);
+    }
     double v = (d11 * d20 - d01 * d21) / denom;
     double w = (d00 * d21 - d01 * d20) / denom;
-    double u = 1.0f - v - w;
+    double u = 1.0 - v - w;
     return Eigen::Vector3d(u, v, w);
 }
 
 Eigen::Matrix3d computeRotation(const Eigen::RowVector3d& from,
                                 const Eigen::RowVector3d& to){
-    // There might already be something like this in Eigen? Couldn't find it
-    // https://math.stackexchange.com/questions/180418/calculate-rotation-matrix-to-align-vector-a-to-vector-b-in-3d
-    Eigen::RowVector3d a = from.normalized();
-    Eigen::RowVector3d b = to.normalized();
-    if (a==b || a == -b) std::cout << "ERROR: case not handled in computeRotation" << std::endl;
-    Eigen::RowVector3d v = a.cross(b);
-    double s = v.norm();
-    double c = a.dot(b);
-    Eigen::Matrix3d vs;
-    vs <<     0, -v[2],  v[1], 
-           v[2],     0, -v[0], 
-          -v[1],  v[0],     0;
-
-    return Eigen::Matrix3d::Identity() + vs + vs * vs * 1.0 / (1.0+c);
+    double norm_from = from.head<2>().norm();
+    double norm_to = to.head<2>().norm();
+    if (norm_from < 1e-12 || norm_to < 1e-12){
+        return Eigen::Matrix3d::Identity();
+    }
+    double angle = std::atan2(to(1), to(0)) - std::atan2(from(1), from(0));
+    Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
+    double cos_a = std::cos(angle);
+    double sin_a = std::sin(angle);
+    R(0, 0) = cos_a;  R(0, 1) = -sin_a;
+    R(1, 0) = sin_a;  R(1, 1) = cos_a;
+    return R;
 }
 
 Eigen::MatrixXd paramARAP(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F,
@@ -403,7 +404,9 @@ Eigen::Matrix3d rotationVote(const Eigen::MatrixXd& V_3d,
         }
 
         total_weights += weight;
-        average_proj += AE * weight;
+        if (!std::isnan(AE(0)) && !std::isnan(AE(1)) && !std::isnan(AE(2))) {
+            average_proj += AE * weight;
+        }
     }
 
     // average isn't really what we need

@@ -2,3 +2,4 @@ build/*
 debug_build/*
 .vscode/*
 *.obj
+.DS_Store
