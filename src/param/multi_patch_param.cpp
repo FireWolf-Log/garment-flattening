@@ -3,6 +3,7 @@
 
 #include "param/multi_patch_param.h"
 #include "param/metrics.h"
+#include "param/stage_logger.h"
 
 //#define MULTI_PARAM_DEBUG
 
@@ -123,10 +124,20 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
             ptr->loadConfig(config_path);
 
             if (config["debug"]["save_init_params"]){
-                std::cout << "Saving init params..." << std::endl;
-                Eigen::MatrixXd V2_init = ptr->getV2d();
-                std::string path = config["debug"]["save_init_paths"];
-                igl::writeOBJ(path + "init_param_" + std::to_string(patch_id) + ".obj", V2_init, vec_F[patch_id]);
+                const std::string path = config["debug"]["save_init_paths"];
+                const std::string out_file = path + "init_param_" + std::to_string(patch_id) + ".obj";
+                parafashion_log::logFileOnly("Saving init params: " + out_file);
+                std::ofstream probe(out_file.c_str());
+                if (!probe.is_open()) {
+                    parafashion_log::logRateLimited(
+                        "write_obj_ioerror",
+                        "IOError: writeOBJ() could not open " + out_file,
+                        /*to_stderr=*/true);
+                } else {
+                    probe.close();
+                    Eigen::MatrixXd V2_init = ptr->getV2d();
+                    igl::writeOBJ(out_file, V2_init, vec_F[patch_id]);
+                }
             }
         }
         #endif
@@ -190,7 +201,10 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
             Eigen::MatrixXd next = cloth_ps[patch_id]->getV2d();
             if (std::isnan(next.maxCoeff()) || std::isnan(next.minCoeff())){
                 cloth_ps[patch_id]->setV2d(prev);
-                std::cout << "WARNING, nan, revert to previous solution" << std::endl;
+                parafashion_log::logRateLimited(
+                    "param_nan_revert",
+                    "WARNING, nan, revert to previous solution (patch " +
+                        std::to_string(patch_id) + ", iter " + std::to_string(current_iter) + ")");
             }
         }
     }

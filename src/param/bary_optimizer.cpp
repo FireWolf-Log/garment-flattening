@@ -9,6 +9,8 @@
 #include "param/dart.h"
 
 #include "param/param_utils.h"
+#include "param/stage_logger.h"
+#include <sstream>
 //#define LOCALGLOBAL_DEBUG
 //#define LOCALGLOBAL_TIMING
 //#define LOCALGLOBAL_DEBUG_SMALL // print full matrices, should be small
@@ -395,7 +397,9 @@ void BaryOptimizer::makeSparseMatrix(const Eigen::MatrixXd& V_2d, const Eigen::M
     #endif
 
     if (n_equations_ != next_equation_id_){
-        std::cout << "ERROR: n_equations_ != next_equation_id_: " << n_equations_ << " vs " << next_equation_id_ << std::endl;
+        std::ostringstream oss;
+        oss << "ERROR: n_equations_ != next_equation_id_: " << n_equations_ << " vs " << next_equation_id_;
+        parafashion_log::logRateLimited("bary_eq_mismatch", oss.str());
     }
 
     #ifdef LOCALGLOBAL_TIMING
@@ -448,7 +452,7 @@ Eigen::MatrixXd BaryOptimizer::localGlobal(const Eigen::MatrixXd& V_2d, const Ei
     solver.compute(A.transpose() * W * W * A);
 
     if(solver.info() != Eigen::Success) {
-        std::cout << "ERROR: decomposition failed" << std::endl;
+        parafashion_log::logRateLimited("bary_decomp_failed", "ERROR: decomposition failed");
         //return;
     }
 
@@ -459,13 +463,14 @@ Eigen::MatrixXd BaryOptimizer::localGlobal(const Eigen::MatrixXd& V_2d, const Ei
     x = solver.solve(A.transpose() * W * W * b);
 
     if(solver.info() != Eigen::Success) {
-        std::cout << "ERROR, solving failed: ";
-        if(solver.info() == Eigen::NumericalIssue) 
-            std::cout << "NumericalIssue" << std::endl;
-        if(solver.info() == Eigen::NoConvergence) 
-            std::cout << "NoConvergence" << std::endl;
-        if(solver.info() == Eigen::InvalidInput) 
-            std::cout << "InvalidInput" << std::endl;
+        std::string msg = "ERROR, solving failed: ";
+        if(solver.info() == Eigen::NumericalIssue)
+            msg += "NumericalIssue";
+        else if(solver.info() == Eigen::NoConvergence)
+            msg += "NoConvergence";
+        else if(solver.info() == Eigen::InvalidInput)
+            msg += "InvalidInput";
+        parafashion_log::logRateLimited("bary_solve_failed", msg);
     }
 
     #ifdef LOCALGLOBAL_TIMING

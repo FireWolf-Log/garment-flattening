@@ -1,4 +1,7 @@
 #include "param/metrics.h"
+#include "param/stage_logger.h"
+
+#include <sstream>
 
 // TODO this is a duplicate of BaryOptimizer::measureScore
 void measureStretchScore(const Eigen::MatrixXd& V_2d, const Eigen::MatrixXd& V_3d, 
@@ -121,18 +124,24 @@ void measureSeamScore(const std::vector<Eigen::MatrixXd>& vec_V_2d,
                       const std::vector<Seam>& seams,
                       double& length_error, double& reflec_error){
     
-    std::cout << "SEAM METRICS, #seams: " << seams.size() << std::endl;
+    {
+        std::ostringstream oss;
+        oss << "SEAM METRICS, #seams: " << seams.size();
+        parafashion_log::logFileOnly(oss.str());
+    }
 
-    std::cout << "Seam patches: " << std::endl;
+    parafashion_log::logFileOnly("Seam patches: ");
     for (Seam s: seams){
-        std::cout << "\t" << s.patch1_id << " \t" << s.patch2_id << std::endl;
+        std::ostringstream oss;
+        oss << "\t" << s.patch1_id << " \t" << s.patch2_id;
+        parafashion_log::logFileOnly(oss.str());
     }
 
     length_error = 0;
     reflec_error = 0;
 
 
-    std::cout << "Reflectability error: (m per point)" << std::endl;
+    parafashion_log::logFileOnly("Reflectability error: (m per point)");
     for (Seam s: seams){
         if (s.corres.size() == 0) continue;
 
@@ -146,23 +155,28 @@ void measureSeamScore(const std::vector<Eigen::MatrixXd>& vec_V_2d,
             dist_from_symmetric += (targets_q.row(i) - q.leftCols(2)).norm(); 
         }
         double seam_error = dist_from_symmetric / static_cast<double>(s.corres.size() * 2);
-        std::cout << "\t" << seam_error << std::endl;
+        {
+            std::ostringstream oss;
+            oss << "\t" << seam_error;
+            parafashion_log::logFileOnly(oss.str());
+        }
         if (std::isinf(seam_error) || std::isnan(seam_error) || seam_error >= 10e4){
-            std::cout << "\tdebug info:" << std::endl;
-            std::cout << "\t targets_p " << targets_p << std::endl;
-            std::cout << "\t ps: " << std::endl;
+            std::ostringstream oss;
+            oss << "\tdebug info:\n";
+            oss << "\t targets_p " << targets_p << "\n";
+            oss << "\t ps: \n";
             for (int i=0; i<s.corres.size(); i++){
                 Eigen::RowVector3d p = vec_V_2d[s.patch1_id].row(s.corres[i].first);
-                std::cout << "\t p " << p << std::endl;
+                oss << "\t p " << p << "\n";
             }
-            std::cout  << std::endl;
+            parafashion_log::logFileOnly(oss.str());
         }
         if (seam_error > reflec_error){
             reflec_error = seam_error; 
         }
     }
 
-    std::cout << "Seam length error: (m)" << std::endl;
+    parafashion_log::logFileOnly("Seam length error: (m)");
     for (Seam s: seams){
         double length1 = 0;
         double length2 = 0;
@@ -176,13 +190,28 @@ void measureSeamScore(const std::vector<Eigen::MatrixXd>& vec_V_2d,
             length2 += (next2 - current2).norm();
             current2 = next2;
         }
-        length_error += std::fabs(length1 - length2);
-        std::cout << "\t" << std::fabs(length1 - length2) << std::endl;
+        double diff = std::fabs(length1 - length2);
+        length_error += diff;
+        std::ostringstream oss;
+        oss << "\t" << diff;
+        parafashion_log::logFileOnly(oss.str());
     }
 
+    {
+        std::ostringstream oss;
+        oss << "Worst seam ref error: " << reflec_error;
+        parafashion_log::logFileOnly(oss.str());
+    }
+    {
+        std::ostringstream oss;
+        oss << "Total seam length error: " << length_error;
+        parafashion_log::logFileOnly(oss.str());
+    }
 
     std::cout << "Worst seam ref error: " << reflec_error << std::endl;
-    std::cout << "Total seam length error: " << length_error << std::endl;
+    std::cout << "Total seam length error: " << length_error
+              << " (details -> " << parafashion_log::StageLogger::instance().currentLogFilePath() << ")"
+              << std::endl;
 };
 
 void measureAlignmentScore(const Eigen::MatrixXd& V_2d,

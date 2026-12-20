@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include "param/self_intersect.h"
+#include "param/stage_logger.h"
 
 //#define DEBUG_CLOTH_PARAM
 #ifdef DEBUG_CLOTH_PARAM
@@ -25,7 +26,9 @@ ClothParam::ClothParam(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F,
     std::vector<std::vector<int>> bnds;
     igl::boundary_loop(F, bnds);
     if (bnds.size() != 1) 
-        std::cout << "ERROR: wrong topology, number of boundaries = " << bnds.size() << " (should be 1)" << std::endl;
+        parafashion_log::logRateLimited(
+            "cloth_wrong_topology",
+            "ERROR: wrong topology, number of boundaries = " + std::to_string(bnds.size()) + " (should be 1)");
     #endif
 
     if (init_type_ == CLOTH_INIT_ARAP){
@@ -119,7 +122,7 @@ void ClothParam::printStretchStats() const {
 void vectorSanityCheck(Eigen::VectorXd& vec){
     if (std::isnan(vec.maxCoeff()) ||
         std::isnan(vec.minCoeff())){
-        std::cout << "Sanitizing nan..." << std::endl;
+        parafashion_log::logRateLimited("cloth_sanitizing_nan", "Sanitizing nan...");
         vec = Eigen::VectorXd::Constant(vec.rows(), 10e8);
     }
 }
