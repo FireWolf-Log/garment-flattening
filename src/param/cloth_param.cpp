@@ -26,8 +26,7 @@ ClothParam::ClothParam(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F,
     std::vector<std::vector<int>> bnds;
     igl::boundary_loop(F, bnds);
     if (bnds.size() != 1) 
-        parafashion_log::logRateLimited(
-            "cloth_wrong_topology",
+        parafashion_log::logError(
             "ERROR: wrong topology, number of boundaries = " + std::to_string(bnds.size()) + " (should be 1)");
     #endif
 
@@ -122,7 +121,7 @@ void ClothParam::printStretchStats() const {
 void vectorSanityCheck(Eigen::VectorXd& vec){
     if (std::isnan(vec.maxCoeff()) ||
         std::isnan(vec.minCoeff())){
-        parafashion_log::logRateLimited("cloth_sanitizing_nan", "Sanitizing nan...");
+        parafashion_log::logRateLimited(parafashion_log::RateLimitKey::ClothSanitizingNan);
         vec = Eigen::VectorXd::Constant(vec.rows(), 10e8);
     }
 }

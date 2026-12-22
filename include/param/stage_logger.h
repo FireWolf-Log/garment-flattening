@@ -3,8 +3,6 @@
 
 #include "param/rate_limiter.h"
 
-#include <chrono>
-#include <cstddef>
 #include <memory>
 #include <string>
 
@@ -21,6 +19,35 @@ enum class Stage {
 
 const char *stageName(Stage stage);
 
+enum class LogLevel {
+    Trace = 0,
+    Debug = 1,
+    Info  = 2,
+    Warn  = 3,
+    Error = 4,
+    Off   = 5
+};
+
+const char *logLevelName(LogLevel level);
+bool parseLogLevel(const char *text, LogLevel &out);
+
+enum class RateLimitKey {
+    ClothSanitizingNan,
+    BaryDecompFailed,
+    BarySolveNumericalIssue,
+    BarySolveNoConvergence,
+    BarySolveInvalidInput,
+    BarySolveFailed
+};
+
+struct RateLimitEntry {
+    const char *key_name;
+    const char *message;
+    LogLevel level;
+};
+
+const RateLimitEntry &rateLimitEntry(RateLimitKey key);
+
 class ScopedStage;
 
 class StageLogger {
@@ -33,24 +60,30 @@ public:
     void setRateLimitConfig(const RateLimitConfig &cfg);
     RateLimitConfig rateLimitConfig() const;
 
+    void setConsoleLevel(LogLevel level);
+    LogLevel consoleLevel() const;
+
+    void setFileLevel(LogLevel level);
+    LogLevel fileLevel() const;
+
     std::string logFilePath(Stage stage) const;
     std::string currentLogFilePath() const;
     Stage currentStage() const;
 
-    // Always writes every line of message to the current stage log file with timestamp.
+    // Writes every line of message to the active stage's file sink and console sink,
+    // filtered independently by fileLevel() and consoleLevel().
+    void log(LogLevel level, const std::string &message);
+
+    // Always writes every line of message only to the current stage log file
+    // (never emitted to the console sink, even if consoleLevel() is Trace).
     void logFileOnly(const std::string &message);
 
-    // Always writes full message to the current stage log file, and rate-limits
-    // a single-line summary to stdout (or stderr when to_stderr is true).
-    void logRateLimited(const std::string &key,
-                        const std::string &message,
-                        bool to_stderr = false);
+    // Strictly controlled rate-limited log for pre-registered fixed messages only.
+    // Always records the fixed message to the stage file sink (respecting fileLevel()),
+    // and rate-limits emission to the console sink (respecting consoleLevel()).
+    void logRateLimited(RateLimitKey key);
 
-    // Emits any pending suppressed rate-limited summaries for the active stage
-    // (or the runtime limiter when no ScopedStage is active).
-    void flushCurrentStage();
-
-    // Closes cached loggers, clears active frames/limiters, and resets state for tests.
+    // Closes cached loggers, clears active frames, and resets state for tests.
     void resetForTests();
 
 private:
@@ -86,14 +119,36 @@ private:
     bool owns_scope_;
 };
 
+inline void log(LogLevel level, const std::string &message) {
+    StageLogger::instance().log(level, message);
+}
+
+inline void logTrace(const std::string &message) {
+    StageLogger::instance().log(LogLevel::Trace, message);
+}
+
+inline void logDebug(const std::string &message) {
+    StageLogger::instance().log(LogLevel::Debug, message);
+}
+
+inline void logInfo(const std::string &message) {
+    StageLogger::instance().log(LogLevel::Info, message);
+}
+
+inline void logWarn(const std::string &message) {
+    StageLogger::instance().log(LogLevel::Warn, message);
+}
+
+inline void logError(const std::string &message) {
+    StageLogger::instance().log(LogLevel::Error, message);
+}
+
 inline void logFileOnly(const std::string &message) {
     StageLogger::instance().logFileOnly(message);
 }
 
-inline void logRateLimited(const std::string &key,
-                           const std::string &message,
-                           bool to_stderr = false) {
-    StageLogger::instance().logRateLimited(key, message, to_stderr);
+inline void logRateLimited(RateLimitKey key) {
+    StageLogger::instance().logRateLimited(key);
 }
 
 } // namespace parafashion_log

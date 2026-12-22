@@ -129,10 +129,8 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
                 parafashion_log::logFileOnly("Saving init params: " + out_file);
                 std::ofstream probe(out_file.c_str());
                 if (!probe.is_open()) {
-                    parafashion_log::logRateLimited(
-                        "write_obj_ioerror",
-                        "IOError: writeOBJ() could not open " + out_file,
-                        /*to_stderr=*/true);
+                    parafashion_log::logError(
+                        "IOError: writeOBJ() could not open " + out_file);
                 } else {
                     probe.close();
                     Eigen::MatrixXd V2_init = ptr->getV2d();
@@ -201,8 +199,7 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
             Eigen::MatrixXd next = cloth_ps[patch_id]->getV2d();
             if (std::isnan(next.maxCoeff()) || std::isnan(next.minCoeff())){
                 cloth_ps[patch_id]->setV2d(prev);
-                parafashion_log::logRateLimited(
-                    "param_nan_revert",
+                parafashion_log::logTrace(
                     "WARNING, nan, revert to previous solution (patch " +
                         std::to_string(patch_id) + ", iter " + std::to_string(current_iter) + ")");
             }

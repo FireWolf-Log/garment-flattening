@@ -399,7 +399,7 @@ void BaryOptimizer::makeSparseMatrix(const Eigen::MatrixXd& V_2d, const Eigen::M
     if (n_equations_ != next_equation_id_){
         std::ostringstream oss;
         oss << "ERROR: n_equations_ != next_equation_id_: " << n_equations_ << " vs " << next_equation_id_;
-        parafashion_log::logRateLimited("bary_eq_mismatch", oss.str());
+        parafashion_log::logTrace(oss.str());
     }
 
     #ifdef LOCALGLOBAL_TIMING
@@ -452,7 +452,7 @@ Eigen::MatrixXd BaryOptimizer::localGlobal(const Eigen::MatrixXd& V_2d, const Ei
     solver.compute(A.transpose() * W * W * A);
 
     if(solver.info() != Eigen::Success) {
-        parafashion_log::logRateLimited("bary_decomp_failed", "ERROR: decomposition failed");
+        parafashion_log::logRateLimited(parafashion_log::RateLimitKey::BaryDecompFailed);
         //return;
     }
 
@@ -463,14 +463,18 @@ Eigen::MatrixXd BaryOptimizer::localGlobal(const Eigen::MatrixXd& V_2d, const Ei
     x = solver.solve(A.transpose() * W * W * b);
 
     if(solver.info() != Eigen::Success) {
-        std::string msg = "ERROR, solving failed: ";
         if(solver.info() == Eigen::NumericalIssue)
-            msg += "NumericalIssue";
+            parafashion_log::logRateLimited(
+                parafashion_log::RateLimitKey::BarySolveNumericalIssue);
         else if(solver.info() == Eigen::NoConvergence)
-            msg += "NoConvergence";
+            parafashion_log::logRateLimited(
+                parafashion_log::RateLimitKey::BarySolveNoConvergence);
         else if(solver.info() == Eigen::InvalidInput)
-            msg += "InvalidInput";
-        parafashion_log::logRateLimited("bary_solve_failed", msg);
+            parafashion_log::logRateLimited(
+                parafashion_log::RateLimitKey::BarySolveInvalidInput);
+        else
+            parafashion_log::logRateLimited(
+                parafashion_log::RateLimitKey::BarySolveFailed);
     }
 
     #ifdef LOCALGLOBAL_TIMING
