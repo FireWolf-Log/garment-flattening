@@ -127,21 +127,21 @@ void measureSeamScore(const std::vector<Eigen::MatrixXd>& vec_V_2d,
     {
         std::ostringstream oss;
         oss << "SEAM METRICS, #seams: " << seams.size();
-        parafashion_log::logFileOnly(oss.str());
+        parafashion_log::logTrace(oss.str());
     }
 
-    parafashion_log::logFileOnly("Seam patches: ");
+    parafashion_log::logTrace("Seam patches: ");
     for (Seam s: seams){
         std::ostringstream oss;
         oss << "\t" << s.patch1_id << " \t" << s.patch2_id;
-        parafashion_log::logFileOnly(oss.str());
+        parafashion_log::logTrace(oss.str());
     }
 
     length_error = 0;
     reflec_error = 0;
 
 
-    parafashion_log::logFileOnly("Reflectability error: (m per point)");
+    parafashion_log::logTrace("Reflectability error: (m per point)");
     for (Seam s: seams){
         if (s.corres.size() == 0) continue;
 
@@ -158,7 +158,7 @@ void measureSeamScore(const std::vector<Eigen::MatrixXd>& vec_V_2d,
         {
             std::ostringstream oss;
             oss << "\t" << seam_error;
-            parafashion_log::logFileOnly(oss.str());
+            parafashion_log::logTrace(oss.str());
         }
         if (std::isinf(seam_error) || std::isnan(seam_error) || seam_error >= 10e4){
             std::ostringstream oss;
@@ -169,14 +169,14 @@ void measureSeamScore(const std::vector<Eigen::MatrixXd>& vec_V_2d,
                 Eigen::RowVector3d p = vec_V_2d[s.patch1_id].row(s.corres[i].first);
                 oss << "\t p " << p << "\n";
             }
-            parafashion_log::logFileOnly(oss.str());
+            parafashion_log::logTrace(oss.str());
         }
         if (seam_error > reflec_error){
             reflec_error = seam_error; 
         }
     }
 
-    parafashion_log::logFileOnly("Seam length error: (m)");
+    parafashion_log::logTrace("Seam length error: (m)");
     for (Seam s: seams){
         double length1 = 0;
         double length2 = 0;
@@ -194,24 +194,20 @@ void measureSeamScore(const std::vector<Eigen::MatrixXd>& vec_V_2d,
         length_error += diff;
         std::ostringstream oss;
         oss << "\t" << diff;
-        parafashion_log::logFileOnly(oss.str());
+        parafashion_log::logTrace(oss.str());
     }
 
     {
         std::ostringstream oss;
         oss << "Worst seam ref error: " << reflec_error;
-        parafashion_log::logFileOnly(oss.str());
+        parafashion_log::logInfo(oss.str());
     }
     {
         std::ostringstream oss;
-        oss << "Total seam length error: " << length_error;
-        parafashion_log::logFileOnly(oss.str());
+        oss << "Total seam length error: " << length_error
+            << " (details -> " << parafashion_log::StageLogger::instance().currentLogFilePath() << ")";
+        parafashion_log::logInfo(oss.str());
     }
-
-    std::cout << "Worst seam ref error: " << reflec_error << std::endl;
-    std::cout << "Total seam length error: " << length_error
-              << " (details -> " << parafashion_log::StageLogger::instance().currentLogFilePath() << ")"
-              << std::endl;
 };
 
 void measureAlignmentScore(const Eigen::MatrixXd& V_2d,

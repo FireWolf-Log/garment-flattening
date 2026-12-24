@@ -126,7 +126,7 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
             if (config["debug"]["save_init_params"]){
                 const std::string path = config["debug"]["save_init_paths"];
                 const std::string out_file = path + "init_param_" + std::to_string(patch_id) + ".obj";
-                parafashion_log::logFileOnly("Saving init params: " + out_file);
+                parafashion_log::logTrace("Saving init params: " + out_file);
                 std::ofstream probe(out_file.c_str());
                 if (!probe.is_open()) {
                     parafashion_log::logError(

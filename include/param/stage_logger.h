@@ -37,7 +37,15 @@ enum class RateLimitKey {
     BarySolveNumericalIssue,
     BarySolveNoConvergence,
     BarySolveInvalidInput,
-    BarySolveFailed
+    BarySolveFailed,
+    GlInvalidEnum,
+    GlInvalidValue,
+    GlInvalidOperation,
+    GlInvalidFramebufferOperation,
+    GlOutOfMemory,
+    GlStackUnderflow,
+    GlStackOverflow,
+    GlUnknownError
 };
 
 struct RateLimitEntry {
@@ -73,10 +81,6 @@ public:
     // Writes every line of message to the active stage's file sink and console sink,
     // filtered independently by fileLevel() and consoleLevel().
     void log(LogLevel level, const std::string &message);
-
-    // Always writes every line of message only to the current stage log file
-    // (never emitted to the console sink, even if consoleLevel() is Trace).
-    void logFileOnly(const std::string &message);
 
     // Strictly controlled rate-limited log for pre-registered fixed messages only.
     // Always records the fixed message to the stage file sink (respecting fileLevel()),
@@ -141,10 +145,6 @@ inline void logWarn(const std::string &message) {
 
 inline void logError(const std::string &message) {
     StageLogger::instance().log(LogLevel::Error, message);
-}
-
-inline void logFileOnly(const std::string &message) {
-    StageLogger::instance().logFileOnly(message);
 }
 
 inline void logRateLimited(RateLimitKey key) {

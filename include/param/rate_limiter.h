@@ -3,12 +3,100 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdio>
+#include <ctime>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace parafashion_log {
+
+inline std::string normalizeLogDirPath(const std::string &dir) {
+    if (dir.empty()) {
+        return "./logs";
+    }
+    std::string trimmed = dir;
+    while (trimmed.size() > 1 && trimmed[trimmed.size() - 1] == '/') {
+        trimmed.pop_back();
+    }
+    return trimmed;
+}
+
+inline std::tm localTimeFromTimeT(std::time_t t) {
+    std::tm tm_now{};
+#if defined(_WIN32)
+    localtime_s(&tm_now, &t);
+#else
+    localtime_r(&t, &tm_now);
+#endif
+    return tm_now;
+}
+
+inline std::string formatSessionTimestamp(
+    std::chrono::system_clock::time_point tp = std::chrono::system_clock::now()) {
+    const std::time_t secs = std::chrono::system_clock::to_time_t(tp);
+    const std::tm tm_now = localTimeFromTimeT(secs);
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%04d%02d%02d_%02d%02d%02d",
+                  tm_now.tm_year + 1900,
+                  tm_now.tm_mon + 1,
+                  tm_now.tm_mday,
+                  tm_now.tm_hour,
+                  tm_now.tm_min,
+                  tm_now.tm_sec);
+    return std::string(buf);
+}
+
+inline std::string formatLineTimestamp(
+    std::chrono::system_clock::time_point tp = std::chrono::system_clock::now()) {
+    const auto ms_since_epoch =
+        std::chrono::duration_cast<std::chrono::milliseconds>(tp.time_since_epoch());
+    long long total_ms = ms_since_epoch.count();
+    long long secs_ll = total_ms / 1000;
+    int ms = static_cast<int>(total_ms % 1000);
+    if (ms < 0) {
+        ms += 1000;
+        secs_ll -= 1;
+    }
+    const std::tm tm_now = localTimeFromTimeT(static_cast<std::time_t>(secs_ll));
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d.%03d",
+                  tm_now.tm_year + 1900,
+                  tm_now.tm_mon + 1,
+                  tm_now.tm_mday,
+                  tm_now.tm_hour,
+                  tm_now.tm_min,
+                  tm_now.tm_sec,
+                  ms);
+    return std::string(buf);
+}
+
+inline std::string buildTimestampedLogFilePath(
+    const std::string &log_dir,
+    const std::string &component_name,
+    std::chrono::system_clock::time_point tp = std::chrono::system_clock::now()) {
+    const std::string norm_dir = normalizeLogDirPath(log_dir);
+    const std::string filename = formatSessionTimestamp(tp) + "-" + component_name + ".log";
+    if (norm_dir == "/") {
+        return std::string("/") + filename;
+    }
+    return norm_dir + "/" + filename;
+}
+
+inline std::string formatRateLimitedMessage(const std::string &message,
+                                            std::size_t suppressed_count,
+                                            std::size_t total_count = 0,
+                                            bool include_total = false) {
+    if (suppressed_count == 0) {
+        return message;
+    }
+    if (include_total) {
+        return message + " (repeated " + std::to_string(suppressed_count) +
+               " times, total " + std::to_string(total_count) + ")";
+    }
+    return message + " (repeated " + std::to_string(suppressed_count) + " times)";
+}
 
 struct RateLimitConfig {
     // Emit when elapsed time since last emit reaches interval_seconds (<= 0 disables).

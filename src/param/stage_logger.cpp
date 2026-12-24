@@ -25,17 +25,6 @@ struct StageHash {
     }
 };
 
-std::string normalizeLogDir(const std::string &dir) {
-    if (dir.empty()) {
-        return "./logs";
-    }
-    std::string trimmed = dir;
-    while (trimmed.size() > 1 && trimmed[trimmed.size() - 1] == '/') {
-        trimmed.pop_back();
-    }
-    return trimmed;
-}
-
 std::string toLowerCopy(const char *text) {
     std::string out;
     if (!text) {
@@ -200,6 +189,48 @@ const RateLimitEntry &rateLimitEntry(RateLimitKey key) {
             "bary_solve_failed", "ERROR: solving failed", LogLevel::Error};
         return entry;
     }
+    case RateLimitKey::GlInvalidEnum: {
+        static const RateLimitEntry entry = {
+            "gl_invalid_enum", "OpenGL Error: Invalid Enum", LogLevel::Warn};
+        return entry;
+    }
+    case RateLimitKey::GlInvalidValue: {
+        static const RateLimitEntry entry = {
+            "gl_invalid_value", "OpenGL Error: Invalid Value", LogLevel::Warn};
+        return entry;
+    }
+    case RateLimitKey::GlInvalidOperation: {
+        static const RateLimitEntry entry = {
+            "gl_invalid_operation", "OpenGL Error: Invalid Operation", LogLevel::Warn};
+        return entry;
+    }
+    case RateLimitKey::GlInvalidFramebufferOperation: {
+        static const RateLimitEntry entry = {
+            "gl_invalid_framebuffer_operation",
+            "OpenGL Error: Invalid FB Operation",
+            LogLevel::Warn};
+        return entry;
+    }
+    case RateLimitKey::GlOutOfMemory: {
+        static const RateLimitEntry entry = {
+            "gl_out_of_memory", "OpenGL Error: Out of Memory", LogLevel::Warn};
+        return entry;
+    }
+    case RateLimitKey::GlStackUnderflow: {
+        static const RateLimitEntry entry = {
+            "gl_stack_underflow", "OpenGL Error: Stack Underflow", LogLevel::Warn};
+        return entry;
+    }
+    case RateLimitKey::GlStackOverflow: {
+        static const RateLimitEntry entry = {
+            "gl_stack_overflow", "OpenGL Error: Stack Overflow", LogLevel::Warn};
+        return entry;
+    }
+    case RateLimitKey::GlUnknownError: {
+        static const RateLimitEntry entry = {
+            "gl_unknown_error", "OpenGL Error: Unknown Error", LogLevel::Warn};
+        return entry;
+    }
     }
     static const RateLimitEntry fallback = {
         "bary_solve_failed", "ERROR: solving failed", LogLevel::Error};
@@ -222,6 +253,7 @@ struct StageLogger::Impl {
     };
 
     struct StageEntry {
+        std::string file_path;
         std::shared_ptr<spdlog::sinks::basic_file_sink_mt> file_sink;
         std::shared_ptr<spdlog::logger> dual_logger;
         std::shared_ptr<spdlog::logger> file_only_logger;
@@ -241,12 +273,12 @@ struct StageLogger::Impl {
 
     Impl()
         : log_dir_("./logs"),
-          console_level_(LogLevel::Warn),
+          console_level_(LogLevel::Debug),
           file_level_(LogLevel::Trace),
           runtime_limiter_(config_) {
         const char *env_dir = std::getenv("PARAFASHION_LOG_DIR");
         if (env_dir && env_dir[0] != '\0') {
-            log_dir_ = normalizeLogDir(env_dir);
+            log_dir_ = normalizeLogDirPath(env_dir);
         }
 
         const char *env_interval = std::getenv("PARAFASHION_LOG_INTERVAL");
@@ -291,15 +323,17 @@ struct StageLogger::Impl {
 
     void initConsoleSinkLocked() {
         console_sink_ = std::make_shared<spdlog::sinks::stderr_color_sink_mt>();
-        console_sink_->set_pattern("[%n] [%^%l%$] %v");
+        console_sink_->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%n] [%^%l%$] %v");
         console_sink_->set_level(toSpdlogLevel(console_level_));
     }
 
     std::string buildLogFilePathLocked(Stage stage) const {
-        if (log_dir_ == "/") {
-            return std::string("/") + stageName(stage) + ".log";
+        std::unordered_map<Stage, StageEntry, StageHash>::const_iterator it =
+            loggers_.find(stage);
+        if (it != loggers_.end() && !it->second.file_path.empty()) {
+            return it->second.file_path;
         }
-        return log_dir_ + "/" + stageName(stage) + ".log";
+        return buildTimestampedLogFilePath(log_dir_, stageName(stage));
     }
 
     Stage currentStageLocked() const {
@@ -321,7 +355,8 @@ struct StageLogger::Impl {
             std::make_shared<spdlog::logger>(stageName(stage), console_sink_);
         entry.console_only_logger->set_level(spdlog::level::trace);
 
-        const std::string path = buildLogFilePathLocked(stage);
+        const std::string path = buildTimestampedLogFilePath(log_dir_, stageName(stage));
+        entry.file_path = path;
         try {
             entry.file_sink =
                 std::make_shared<spdlog::sinks::basic_file_sink_mt>(path, false);
@@ -339,25 +374,13 @@ struct StageLogger::Impl {
             entry.file_only_logger->set_level(spdlog::level::trace);
             entry.file_only_logger->flush_on(spdlog::level::trace);
         } catch (const std::exception &) {
-            // File sink creation failed; keep console-only fallback so Warn/Error still surface.
+            // File sink creation failed; keep console-only fallback so logs still surface.
             entry.file_sink.reset();
             entry.file_only_logger.reset();
             entry.dual_logger = entry.console_only_logger;
         }
         loggers_.insert(std::make_pair(stage, entry));
         return entry;
-    }
-
-    static std::string formatRateLimitedSummary(const std::string &message,
-                                                std::size_t suppressed_count,
-                                                std::size_t total_count) {
-        if (suppressed_count == 0) {
-            return message;
-        }
-        std::ostringstream oss;
-        oss << message << " (repeated " << suppressed_count
-            << " times, total " << total_count << ")";
-        return oss.str();
     }
 
     void flushLimiterLocked(Stage stage,
@@ -376,7 +399,8 @@ struct StageLogger::Impl {
             writeLinesLocked(
                 entry.console_only_logger,
                 lvl,
-                formatRateLimitedSummary(s.last_message, s.suppressed_count, s.total_count));
+                formatRateLimitedMessage(
+                    s.last_message, s.suppressed_count, s.total_count, /*include_total=*/true));
         }
     }
 
@@ -424,7 +448,7 @@ StageLogger &StageLogger::instance() {
 
 void StageLogger::setLogDir(const std::string &dir) {
     std::lock_guard<std::mutex> lock(impl_->mutex_);
-    impl_->log_dir_ = normalizeLogDir(dir);
+    impl_->log_dir_ = normalizeLogDirPath(dir);
     impl_->loggers_.clear();
 }
 
@@ -505,14 +529,6 @@ void StageLogger::log(LogLevel level, const std::string &message) {
     impl_->writeLinesLocked(entry.dual_logger, level, message);
 }
 
-void StageLogger::logFileOnly(const std::string &message) {
-    std::lock_guard<std::mutex> lock(impl_->mutex_);
-    impl_->ensureStageStartBannerLocked();
-    const Impl::StageEntry entry =
-        impl_->getOrCreateEntryLocked(impl_->currentStageLocked());
-    impl_->writeLinesLocked(entry.file_only_logger, LogLevel::Info, message);
-}
-
 void StageLogger::logRateLimited(RateLimitKey key) {
     const RateLimitEntry &meta = rateLimitEntry(key);
     std::lock_guard<std::mutex> lock(impl_->mutex_);
@@ -534,8 +550,8 @@ void StageLogger::logRateLimited(RateLimitKey key) {
         impl_->writeLinesLocked(
             entry.console_only_logger,
             meta.level,
-            Impl::formatRateLimitedSummary(
-                meta.message, decision.suppressed_count, decision.total_count));
+            formatRateLimitedMessage(
+                meta.message, decision.suppressed_count, decision.total_count, /*include_total=*/true));
     }
 }
 
@@ -595,7 +611,7 @@ void StageLogger::resetForTests() {
     impl_->log_dir_ = "./logs";
     impl_->config_ = RateLimitConfig();
     impl_->runtime_limiter_.setConfig(impl_->config_);
-    impl_->console_level_ = LogLevel::Warn;
+    impl_->console_level_ = LogLevel::Debug;
     impl_->file_level_ = LogLevel::Trace;
     impl_->initConsoleSinkLocked();
 }
