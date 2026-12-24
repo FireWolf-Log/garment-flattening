@@ -215,7 +215,7 @@ void measureAlignmentScore(const Eigen::MatrixXd& V_2d,
                            const Eigen::MatrixXi& F,
                            Eigen::VectorXd& align_error){
 
-    if (V_2d.cols() != 3) std::cout << "wrong usage measureAlignmentScore" << std::endl;
+    if (V_2d.cols() != 3) parafashion_log::logError("wrong usage measureAlignmentScore");
 
     align_error.resize(F.rows());
 

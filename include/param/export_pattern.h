@@ -2,9 +2,9 @@
 
 #include <clipper.hpp>
 #include <Eigen/Core>
-#include <iostream>
 #include <string>
 #include <fstream>
+#include "param/stage_logger.h"
 
 const std::string SVG_INTRO = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?> \
  \n\
@@ -128,5 +128,5 @@ void savePattern(const Eigen::MatrixXd& V_2d, const Eigen::VectorXi& bnd, double
         myfile << SVG_OUTRO;
         myfile.close();
     }
-    else std::cout << "Unable to open file" << std::endl; 
+    else parafashion_log::logError("Unable to open file");
 }

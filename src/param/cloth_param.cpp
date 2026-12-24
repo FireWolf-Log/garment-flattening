@@ -1,6 +1,7 @@
 #include "param/cloth_param.h"
 #include <igl/avg_edge_length.h>
 #include <nlohmann/json.hpp>
+#include <cstdio>
 #include <fstream>
 #include "param/self_intersect.h"
 #include "param/stage_logger.h"
@@ -113,9 +114,15 @@ bool ClothParam::paramAttempt(int max_iter){
 
 void ClothParam::printStretchStats() const {
     if (stretch_u_.rows() < 1) return;
-    std::cout << "Stretch min -> max (avg): " << std::endl;
-    printf("U: %f -> %f (%f)\n", stretch_u_.minCoeff(), stretch_u_.maxCoeff(), stretch_u_.mean());
-    printf("V: %f -> %f (%f)\n", stretch_v_.minCoeff(), stretch_v_.maxCoeff(), stretch_v_.mean());
+    char buf_u[128];
+    char buf_v[128];
+    std::snprintf(buf_u, sizeof(buf_u), "U: %f -> %f (%f)",
+                  stretch_u_.minCoeff(), stretch_u_.maxCoeff(), stretch_u_.mean());
+    std::snprintf(buf_v, sizeof(buf_v), "V: %f -> %f (%f)",
+                  stretch_v_.minCoeff(), stretch_v_.maxCoeff(), stretch_v_.mean());
+    parafashion_log::logInfo("Stretch min -> max (avg): ");
+    parafashion_log::logInfo(buf_u);
+    parafashion_log::logInfo(buf_v);
 };
 
 void vectorSanityCheck(Eigen::VectorXd& vec){

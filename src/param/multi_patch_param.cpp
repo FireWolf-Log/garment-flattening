@@ -5,6 +5,8 @@
 #include "param/metrics.h"
 #include "param/stage_logger.h"
 
+#include <sstream>
+
 //#define MULTI_PARAM_DEBUG
 
 
@@ -74,12 +76,15 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
     for (int i=0; i<vec_V_3d.size(); i++){
         igl::writeOBJ("../skirt_"+std::to_string(i)+".obj", vec_V_3d[i], vec_F[i]);
         std::vector<std::vector<std::pair<int, int>>> dart_duplicates = vec_dart_duplicates[i];
-        std::cout << "Patch " << i << std::endl;
+        parafashion_log::logDebug("Patch " + std::to_string(i));
         for (int j=0; j<dart_duplicates.size(); j++){
-            std::cout << "Patch " << i << " dart " << j << ", tip vertex " << vec_dart_tips[i][j] << std::endl;
+            parafashion_log::logDebug(
+                "Patch " + std::to_string(i) + " dart " + std::to_string(j) +
+                ", tip vertex " + std::to_string(vec_dart_tips[i][j]));
             std::vector<std::pair<int, int>> duplicates = dart_duplicates[j];
             for (int k=0; k<duplicates.size(); k++){
-                std::cout << duplicates[k].first << " " << duplicates[k].second << std::endl;
+                parafashion_log::logTrace(
+                    std::to_string(duplicates[k].first) + " " + std::to_string(duplicates[k].second));
             }
         }
     }
@@ -87,9 +92,12 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
     int seam_id = 0;
     for (Seam s: seams){
         std::vector<std::pair<int, int>> corres = s.corres;
-        std::cout << "Seam " << seam_id << ", " << s.patch1_id << " & " << s.patch2_id << std::endl;
+        parafashion_log::logDebug(
+            "Seam " + std::to_string(seam_id) + ", " +
+            std::to_string(s.patch1_id) + " & " + std::to_string(s.patch2_id));
         for (int k=0; k<corres.size(); k++){
-            std::cout << corres[k].first << " " << corres[k].second << std::endl;
+            parafashion_log::logTrace(
+                std::to_string(corres[k].first) + " " + std::to_string(corres[k].second));
         }
         seam_id++;
     }
@@ -97,7 +105,7 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
     
     int n_patches = vec_V_3d.size();
     if (n_patches != vec_F.size()){
-        std::cout << "ERROR: non matching sizes in final param" << std::endl;
+        parafashion_log::logError("ERROR: non matching sizes in final param");
     }
 
     Eigen::VectorXi per_patch_seam_size = Eigen::VectorXi::Zero(n_patches); 
@@ -107,7 +115,11 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
     }
 
     #ifdef MULTI_PARAM_DEBUG
-    std::cout << "per_patch_seam_size "<< per_patch_seam_size << std::endl; 
+    {
+        std::ostringstream oss;
+        oss << "per_patch_seam_size " << per_patch_seam_size;
+        parafashion_log::logDebug(oss.str());
+    }
     #endif
 
     std::vector<std::unique_ptr<ClothParam>> cloth_ps;
@@ -158,7 +170,7 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
 
         for (int seam = 0; seam < seams.size(); seam ++){
             #ifdef MULTI_PARAM_DEBUG
-            std::cout << "seam: "<< seam << std::endl; 
+            parafashion_log::logTrace("seam: " + std::to_string(seam));
             #endif
             Eigen::MatrixXd targets_p;
             Eigen::MatrixXd targets_q;
@@ -183,7 +195,7 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
         }
 
         #ifdef MULTI_PARAM_DEBUG
-        std::cout << "targets.size() "<< targets.size() << std::endl; 
+        parafashion_log::logDebug("targets.size() " + std::to_string(targets.size()));
         #endif
 
         for (int patch_id=0; patch_id < cloth_ps.size(); patch_id ++){
@@ -192,7 +204,7 @@ bool finalParamMultiPatch(const std::vector<Eigen::MatrixXd>& vec_V_3d,
 
         for (int patch_id=0; patch_id<n_patches; patch_id++){
             #ifdef MULTI_PARAM_DEBUG
-            std::cout << "patch_id "<< patch_id << std::endl; 
+            parafashion_log::logTrace("patch_id " + std::to_string(patch_id));
             #endif
             Eigen::MatrixXd prev = cloth_ps[patch_id]->getV2d();
             cloth_ps[patch_id]->paramIter(1);

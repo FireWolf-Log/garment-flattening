@@ -39,7 +39,7 @@ void BaryOptimizer::allocateMemory(int n_faces, int n_vs){
         n_triplets_ += 3 * 2 * n_faces;
 
         #ifdef LOCALGLOBAL_DEBUG
-        std::cout << "stretch eqs: " << 2 * n_faces << std::endl;
+        parafashion_log::logDebug("stretch eqs: " + std::to_string(2 * n_faces));
         #endif
     }
 
@@ -48,7 +48,7 @@ void BaryOptimizer::allocateMemory(int n_faces, int n_vs){
         n_triplets_ += 2;
 
         #ifdef LOCALGLOBAL_DEBUG
-        std::cout << "seed   eqs: " << 2 << std::endl;
+        parafashion_log::logDebug("seed   eqs: 2");
         #endif
     }
 
@@ -57,7 +57,7 @@ void BaryOptimizer::allocateMemory(int n_faces, int n_vs){
         n_triplets_ += 2 * 2 * n_faces;
 
         #ifdef LOCALGLOBAL_DEBUG
-        std::cout << "edges  eqs: " << 6 * n_faces << std::endl;
+        parafashion_log::logDebug("edges  eqs: " + std::to_string(6 * n_faces));
         #endif
     }
 
@@ -66,7 +66,7 @@ void BaryOptimizer::allocateMemory(int n_faces, int n_vs){
         n_triplets_ += 2;
 
         #ifdef LOCALGLOBAL_DEBUG
-        std::cout << "selec eqs: " << 6 * n_faces << std::endl;
+        parafashion_log::logDebug("selec eqs: " + std::to_string(6 * n_faces));
         #endif
     }
 
@@ -82,7 +82,7 @@ void BaryOptimizer::allocateMemory(int n_faces, int n_vs){
         n_triplets_ += dart_points * 2;
 
         #ifdef LOCALGLOBAL_DEBUG
-        std::cout << "dart sym eqs: " << dart_points * 2 << std::endl;
+        parafashion_log::logDebug("dart sym eqs: " + std::to_string(dart_points * 2));
         #endif
     }
 
@@ -90,7 +90,7 @@ void BaryOptimizer::allocateMemory(int n_faces, int n_vs){
         n_equations_ += seam_size_ * 2;
         n_triplets_ += seam_size_ * 2;
         #ifdef LOCALGLOBAL_DEBUG
-        std::cout << "seam eqs: " << seam_size_ * 2 << std::endl;
+        parafashion_log::logDebug("seam eqs: " + std::to_string(seam_size_ * 2));
         #endif
     }
 
@@ -98,7 +98,7 @@ void BaryOptimizer::allocateMemory(int n_faces, int n_vs){
         n_equations_ += n_faces;
         n_triplets_ += 3 * n_faces;
         #ifdef LOCALGLOBAL_DEBUG
-        std::cout << "face align eqs: " << n_faces << std::endl;
+        parafashion_log::logDebug("face align eqs: " + std::to_string(n_faces));
         #endif
     }
 
@@ -256,7 +256,7 @@ void BaryOptimizer::equationsFromDarts(const Eigen::MatrixXd& V_2d,
         std::vector<std::pair<Eigen::RowVector2d, Eigen::RowVector2d>> targets = dart.computeSymmetryTargets(V_2d.leftCols(2));
 
         if (dart.pairs_.size() != targets.size()){ 
-            std::cout << "Error in equationsFromDarts" << std::endl;
+            parafashion_log::logError("Error in equationsFromDarts");
         }
 
         for (int i=0; i<dart.pairs_.size(); i++){
@@ -372,9 +372,11 @@ void BaryOptimizer::makeSparseMatrix(const Eigen::MatrixXd& V_2d, const Eigen::M
             Eigen::MatrixXd targets = targets_p_seams_[seam_id];
             Eigen::VectorXi p_ids = p_ids_seams_[seam_id];
             #ifdef LOCALGLOBAL_DEBUG
-            std::cout << "seam_id " << seam_id << std::endl;
-            std::cout << "targets " << targets << std::endl;
-            std::cout << "p_ids " << p_ids << std::endl;
+            {
+                std::ostringstream oss;
+                oss << "seam_id " << seam_id << "\ntargets " << targets << "\np_ids " << p_ids;
+                parafashion_log::logTrace(oss.str());
+            }
             #endif
             for (int i = 0; i < targets.rows(); i++){
                 triplet_list.push_back(Eigen::Triplet<double>(next_equation_id_, 2 * p_ids(i), 1.0));
@@ -391,9 +393,9 @@ void BaryOptimizer::makeSparseMatrix(const Eigen::MatrixXd& V_2d, const Eigen::M
     }
 
     #ifdef LOCALGLOBAL_DEBUG
-    std::cout << "n_equations_: " << n_equations_ << std::endl;
-    std::cout << "next_equation_id_: " << next_equation_id_ << std::endl;
-    std::cout << "triplet_list.size(): " << triplet_list.size() << std::endl; 
+    parafashion_log::logDebug("n_equations_: " + std::to_string(n_equations_));
+    parafashion_log::logDebug("next_equation_id_: " + std::to_string(next_equation_id_));
+    parafashion_log::logDebug("triplet_list.size(): " + std::to_string(triplet_list.size()));
     #endif
 
     if (n_equations_ != next_equation_id_){
@@ -416,7 +418,7 @@ void BaryOptimizer::makeSparseMatrix(const Eigen::MatrixXd& V_2d, const Eigen::M
     #endif
 
     #ifdef LOCALGLOBAL_DEBUG
-    std::cout << "Sparse matrix computed." << std::endl;
+    parafashion_log::logDebug("Sparse matrix computed.");
     #endif
 }
 
@@ -431,7 +433,7 @@ Eigen::MatrixXd BaryOptimizer::localGlobal(const Eigen::MatrixXd& V_2d, const Ei
 
     if (other_bs.size() > 0){ // Multiple poses provided
         #ifdef LOCALGLOBAL_DEBUG
-        std::cout << "Found other bs" << std::endl;
+        parafashion_log::logDebug("Found other bs");
         #endif
         for (Eigen::VectorXd ob: other_bs){
             b += ob;
@@ -441,8 +443,8 @@ Eigen::MatrixXd BaryOptimizer::localGlobal(const Eigen::MatrixXd& V_2d, const Ei
 
     // solve Ax = b
     #ifdef LOCALGLOBAL_DEBUG
-    std::cout << "Optimizing 2d vertices of size: " << V_2d.rows() << std::endl;
-    std::cout << "Solver init..." << std::endl;
+    parafashion_log::logDebug("Optimizing 2d vertices of size: " + std::to_string(V_2d.rows()));
+    parafashion_log::logDebug("Solver init...");
     #endif
 
     #ifdef LOCALGLOBAL_TIMING
@@ -482,15 +484,16 @@ Eigen::MatrixXd BaryOptimizer::localGlobal(const Eigen::MatrixXd& V_2d, const Ei
     #endif
 
     #ifdef LOCALGLOBAL_DEBUG
-    std::cout << "Linear system success: " << std::endl;
-    std::cout << "x.rows(): " << x.rows() << std::endl;
+    parafashion_log::logDebug("Linear system success:");
+    parafashion_log::logDebug("x.rows(): " + std::to_string(x.rows()));
     #endif
 
     #ifdef LOCALGLOBAL_DEBUG_SMALL
-    std::cout << "A" << std::endl;
-    std::cout << A << std::endl;
-    std::cout << "b" << std::endl;
-    std::cout << b << std::endl;
+    {
+        std::ostringstream oss;
+        oss << "A\n" << A << "\nb\n" << b;
+        parafashion_log::logTrace(oss.str());
+    }
     #endif
 
     Eigen::MatrixXd res = Eigen::MatrixXd::Zero(V_2d.rows(), 3);
@@ -506,16 +509,20 @@ Eigen::MatrixXd BaryOptimizer::localGlobal(const Eigen::MatrixXd& V_2d, const Ei
     int solve_time = duration_cast<microseconds>(post_solve - pre_solve).count();
     int post_time = duration_cast<microseconds>(post_localglobal - post_solve).count();
     int total_time = duration_cast<microseconds>(post_localglobal - pre_localglobal).count();
-    std::cout << "Precomp time : " << pre_time << " [µs]" << std::endl;
-    std::cout << "\t incl. stretch_shear_eq_time: " << stretch_shear_eq_time << " [µs]" << std::endl;
-    std::cout << "\t incl. edges_eq_time: " << edges_eq_time << " [µs]" << std::endl;
-    std::cout << "\t incl. seed_sel_eqs_time: " << seed_sel_eqs_time << " [µs]" << std::endl;
-    std::cout << "\t incl. darts_eq_time: " << darts_eq_time << " [µs]" << std::endl;
-    std::cout << "\t incl. triplets_time: " << triplets_time << " [µs]" << std::endl;
-    std::cout << "Solver init  : " << init_solver_time << " [µs]" << std::endl;    
-    std::cout << "Solving time : " << solve_time << " [µs]" << std::endl;
-    std::cout << "Postcomp time: " << post_time << " [µs]" << std::endl;
-    std::cout << "Total time: " << total_time << " [µs]" << std::endl << std::endl;
+    {
+        std::ostringstream oss;
+        oss << "Precomp time : " << pre_time << " [µs]\n"
+            << "\t incl. stretch_shear_eq_time: " << stretch_shear_eq_time << " [µs]\n"
+            << "\t incl. edges_eq_time: " << edges_eq_time << " [µs]\n"
+            << "\t incl. seed_sel_eqs_time: " << seed_sel_eqs_time << " [µs]\n"
+            << "\t incl. darts_eq_time: " << darts_eq_time << " [µs]\n"
+            << "\t incl. triplets_time: " << triplets_time << " [µs]\n"
+            << "Solver init  : " << init_solver_time << " [µs]\n"
+            << "Solving time : " << solve_time << " [µs]\n"
+            << "Postcomp time: " << post_time << " [µs]\n"
+            << "Total time: " << total_time << " [µs]";
+        parafashion_log::logTrace(oss.str());
+    }
     #endif
 
     return res;
@@ -579,11 +586,11 @@ void BaryOptimizer::setUnorderedDarts(const std::vector<std::vector<std::pair<in
                                  const std::vector<int>& dart_tips){
 
     if (A.rows() > 0){
-        std::cout << "setDarts ERROR: memory already allocated, too late to add darts" << std::endl;
+        parafashion_log::logError("setDarts ERROR: memory already allocated, too late to add darts");
     }
 
     if (dart_duplicates.size() != dart_tips.size()){
-        std::cout << "ERROR darts of non matching sizes" << std::endl;
+        parafashion_log::logError("ERROR darts of non matching sizes");
     }
     else {
         unordered_darts_.clear();

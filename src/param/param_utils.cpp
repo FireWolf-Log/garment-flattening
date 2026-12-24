@@ -1,10 +1,11 @@
 #include "param/param_utils.h"
+#include "param/stage_logger.h"
 
 #include <Eigen/Geometry>
 #include <Eigen/SVD>
 #include <Eigen/LU>
-#include <iostream>
 #include <cmath>
+#include <sstream>
 #include <igl/doublearea.h>
 
 #include <igl/lscm.h>
@@ -63,8 +64,10 @@ Eigen::MatrixXd move3Dto2D(const Eigen::MatrixXd& V_tri){
     if ( std::fabs(r0 - (V_tri.row(1) - V_tri.row(0)).norm()) // just checking...
         +std::fabs(r1 - (V_tri.row(2) - V_tri.row(0)).norm())
         +std::fabs(r2 - (V_tri.row(2) - V_tri.row(1)).norm()) > 0.0001){
-        std::cout << "ERROR, flat triangle is different:" << std::endl;
-        std::cout << r0 << " vs " << (V_tri.row(1) - V_tri.row(0)).norm() << std::endl;
+        std::ostringstream oss;
+        oss << "ERROR, flat triangle is different:\n"
+            << r0 << " vs " << (V_tri.row(1) - V_tri.row(0)).norm();
+        parafashion_log::logError(oss.str());
     }
 
     return V_2d;
@@ -117,7 +120,7 @@ Eigen::Matrix3d computeRotation(const Eigen::RowVector3d& from,
     // https://math.stackexchange.com/questions/180418/calculate-rotation-matrix-to-align-vector-a-to-vector-b-in-3d
     Eigen::RowVector3d a = from.normalized();
     Eigen::RowVector3d b = to.normalized();
-    if (a==b || a == -b) std::cout << "ERROR: case not handled in computeRotation" << std::endl;
+    if (a==b || a == -b) parafashion_log::logError("ERROR: case not handled in computeRotation");
     Eigen::RowVector3d v = a.cross(b);
     double s = v.norm();
     double c = a.dot(b);
@@ -185,7 +188,7 @@ Eigen::MatrixXd paramLSCM(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F,
 }
 
 Eigen::MatrixXd paramSCAF(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F, const Eigen::VectorXi& bnd){
-    std::cout << "ERROR SCAF DISABLED" << std::endl;
+    parafashion_log::logError("ERROR SCAF DISABLED");
     return V_3d;
 }
 
@@ -195,8 +198,8 @@ Eigen::Matrix3d rotationVote(const Eigen::MatrixXd& V_3d,
                              const Eigen::RowVector3d& target_3d,
                              const Eigen::RowVector3d& target_2d){
                                  
-    if (target_2d(2) != 0) std::cout << "Wrong usage of rotationVote" << std::endl;
-    if (V_2d.cols() != 3) std::cout << "Wrong usage of rotationVote, V_2d should have 3 cols for convenience" << std::endl;
+    if (target_2d(2) != 0) parafashion_log::logError("Wrong usage of rotationVote");
+    if (V_2d.cols() != 3) parafashion_log::logError("Wrong usage of rotationVote, V_2d should have 3 cols for convenience");
 
     // For each triangle
     //     proj axis on 3D plane
