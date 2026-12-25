@@ -3,6 +3,13 @@
 cmake_minimum_required(VERSION 3.1)
 project(woven_param)
 
+# GCC 13+ dropped transitive <cstdint> from standard headers, breaking unmodified
+# third-party lib/libigl (e.g. file_utils.h: uint8_t). Force-include <cstdint>
+# for C++ sources only on GCC/Clang so builds succeed without editing lib/libigl.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT CMAKE_CXX_FLAGS MATCHES "-include cstdint")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -include cstdint")
+endif()
+
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 add_definitions(-DIGL_VIEWER_VIEWER_QUIET)
 find_package(OpenMP REQUIRED)
