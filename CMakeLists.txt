@@ -3,9 +3,17 @@
 cmake_minimum_required(VERSION 3.1)
 project(woven_param)
 
+# GCC 13+ dropped transitive <cstdint> from standard headers, breaking unmodified
+# third-party lib/libigl (e.g. file_utils.h: uint8_t). Force-include <cstdint>
+# for C++ sources only on GCC/Clang so builds succeed without editing lib/libigl.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT CMAKE_CXX_FLAGS MATCHES "-include cstdint")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -include cstdint")
+endif()
+
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 add_definitions(-DIGL_VIEWER_VIEWER_QUIET)
 find_package(OpenMP REQUIRED)
+find_package(spdlog REQUIRED)
 
 option(LIBIGL_USE_STATIC_LIBRARY "Use libigl as static library" OFF)
 if (NOT TARGET igl::core)
@@ -24,6 +32,7 @@ file(GLOB PARAMSRC src/param/*.cpp)
 add_library(${PROJECT_NAME} ${PARAMSRC})
 target_include_directories(${PROJECT_NAME} PUBLIC include include/param)
 target_link_libraries(${PROJECT_NAME} PUBLIC igl::core nlohmann_json polyclipping)
+target_link_libraries(${PROJECT_NAME} PRIVATE spdlog::spdlog)
 
 add_executable(woven_viz app/woven_viz.cpp)
 target_link_libraries(woven_viz woven_param igl::opengl_glfw igl::opengl_glfw_imgui igl::png)

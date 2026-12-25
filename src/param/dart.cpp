@@ -1,17 +1,20 @@
 #include "param/dart.h"
+#include "param/stage_logger.h"
+
+#include <sstream>
 
 void UnorderedDart::print() const {
-    std::cout << "Dart:" << std::endl;
-    std::cout << "\t tip: " << tip_ << std::endl;
-    std::cout << "\t pairs: " << std::endl;
+    std::ostringstream oss;
+    oss << "Dart:\n\t tip: " << tip_ << "\n\t pairs:";
     for (int i=0; i<pairs_.size(); i++){
-        std::cout << "\t\t" << pairs_[i].first << " " << pairs_[i].second << std::endl;
+        oss << "\n\t\t" << pairs_[i].first << " " << pairs_[i].second;
     }
+    parafashion_log::logDebug(oss.str());
 }
 
 Eigen::RowVector2d UnorderedDart::computeSymmetryAxis(const Eigen::MatrixXd& V_2d) const {
-    if (pairs_.size() < 1) std::cout << "ERROR: dart too short to compute sym axis" << std::endl;
-    if (V_2d.cols() != 2) std::cout << "ERROR: expected 2D mesh in computeSymmetryAxis" << std::endl;
+    if (pairs_.size() < 1) parafashion_log::logError("ERROR: dart too short to compute sym axis");
+    if (V_2d.cols() != 2) parafashion_log::logError("ERROR: expected 2D mesh in computeSymmetryAxis");
     Eigen::RowVector2d semi_point = V_2d.row(tip_);
 
     // Simple linear regression without the intercept term:
@@ -88,7 +91,7 @@ std::vector<std::pair<Eigen::RowVector2d, Eigen::RowVector2d>> UnorderedDart::co
 void UnorderedDart::snapSymmetric(Eigen::MatrixXd& V_2d,
                                   const Eigen::RowVector2d& sym_axis) const {
 
-    if (V_2d.cols() > 2) std::cout << "Warning, replacing 3D rows with 2D" << std::endl;
+    if (V_2d.cols() > 2) parafashion_log::logWarn("Warning, replacing 3D rows with 2D");
 
     std::vector<std::pair<Eigen::RowVector2d, Eigen::RowVector2d>> new_pos = computeSymmetryTargets(V_2d);
     for (int i=0; i<pairs_.size(); i++){

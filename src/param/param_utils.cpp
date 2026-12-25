@@ -1,10 +1,11 @@
 #include "param/param_utils.h"
+#include "param/stage_logger.h"
 
 #include <Eigen/Geometry>
 #include <Eigen/SVD>
 #include <Eigen/LU>
-#include <iostream>
 #include <cmath>
+#include <sstream>
 #include <igl/doublearea.h>
 
 #include <igl/lscm.h>
@@ -43,7 +44,8 @@ void meshCleanup(Eigen::MatrixXd& V_3d, Eigen::MatrixXi& F){
     Eigen::MatrixXi NF;
     Eigen::VectorXi I, J;
     igl::remove_unreferenced(V_3d, F, NV, NF, I, J);
-    std::cout << "Removing unref vertices: " << V_3d.rows() << " down to " << NV.rows() << std::endl;
+    parafashion_log::logDebug(
+        "Removing unref vertices: " + std::to_string(V_3d.rows()) + " down to " + std::to_string(NV.rows()));
     V_3d = NV;
     F = NF;
 
@@ -142,8 +144,10 @@ Eigen::MatrixXd move3Dto2D(const Eigen::MatrixXd& V_tri){
     if ( std::fabs(r0 - (V_tri.row(1) - V_tri.row(0)).norm()) // just checking...
         +std::fabs(r1 - (V_tri.row(2) - V_tri.row(0)).norm())
         +std::fabs(r2 - (V_tri.row(2) - V_tri.row(1)).norm()) > 0.0001){
-        std::cout << "ERROR, flat triangle is different:" << std::endl;
-        std::cout << r0 << " vs " << (V_tri.row(1) - V_tri.row(0)).norm() << std::endl;
+        std::ostringstream oss;
+        oss << "ERROR, flat triangle is different:\n"
+            << r0 << " vs " << (V_tri.row(1) - V_tri.row(0)).norm();
+        parafashion_log::logError(oss.str());
     }
 
     return V_2d;
@@ -250,8 +254,8 @@ Eigen::MatrixXd paramARAP(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F,
 Eigen::MatrixXd paramSCAF(const Eigen::MatrixXd& V, const Eigen::MatrixXi& F,
                           const Eigen::VectorXi& bnd){
     
-    std::cout << "ERROR: SCAF parameterization disabled" << std::endl;
-    std::cout << "(Remember to add igl::triangle to cmake project if you want to enable it)" << std::endl;
+    parafashion_log::logError("ERROR: SCAF parameterization disabled");
+    parafashion_log::logError("(Remember to add igl::triangle to cmake project if you want to enable it)");
 
     // NOT WORKING: runs into Numerical issue?
 
@@ -282,6 +286,7 @@ Eigen::MatrixXd paramSCAF(const Eigen::MatrixXd& V, const Eigen::MatrixXi& F,
     igl::triangle::scaf_solve(scaf_data, 1);
     Eigen::MatrixXd V_uv = uv_scale * scaf_data.w_uv.topRows(V.rows());
     return V_uv;*/
+    return V;
 }
 
 
@@ -311,7 +316,11 @@ Eigen::MatrixXd paramLSCMwithConstraint(const Eigen::MatrixXd& V_3d, const Eigen
     b(0) = v1_id;
     b(1) = v2_id;
     Eigen::MatrixXd bc(2, 2);
-    std::cout << b << std::endl;
+    {
+        std::ostringstream oss;
+        oss << b;
+        parafashion_log::logDebug(oss.str());
+    }
     //bc<< v1_u, v2_u, v1_v,  v2_v;
     bc<< v1_u, v1_v, v2_u, v2_v;
     
@@ -325,7 +334,11 @@ Eigen::MatrixXd paramLSCMwithConstraint(const Eigen::MatrixXd& V_3d, const Eigen
     bc.row(1) = Eigen::RowVector2d(v1_v, v2_v);
     bc.row(2) = Eigen::RowVector2d(0, 0);*/
 
-    std::cout << bc << std::endl;
+    {
+        std::ostringstream oss;
+        oss << bc;
+        parafashion_log::logDebug(oss.str());
+    }
 
     Eigen::MatrixXd V_2d;
     igl::lscm(V_3d, F, b, bc, V_2d);
@@ -341,8 +354,8 @@ Eigen::Matrix3d rotationVote(const Eigen::MatrixXd& V_3d,
                              const Eigen::RowVector3d& target_3d,
                              const Eigen::RowVector3d& target_2d){
                                  
-    if (target_2d(2) != 0) std::cout << "Wrong usage of rotationVote" << std::endl;
-    if (V_2d.cols() != 3) std::cout << "Wrong usage of rotationVote, V_2d should have 3 cols for convenience" << std::endl;
+    if (target_2d(2) != 0) parafashion_log::logError("Wrong usage of rotationVote");
+    if (V_2d.cols() != 3) parafashion_log::logError("Wrong usage of rotationVote, V_2d should have 3 cols for convenience");
 
     // For each triangle
     //     proj axis on 3D plane
@@ -399,7 +412,7 @@ Eigen::Matrix3d rotationVote(const Eigen::MatrixXd& V_3d,
             continue;
         }
         if (AE.hasNaN()){
-            std::cout << "Failed to find orientation for a face, ignoring it." << std::endl;
+            parafashion_log::logWarn("Failed to find orientation for a face, ignoring it.");
             continue;
         }
 

@@ -1,8 +1,11 @@
 #include "param/cloth_param.h"
 #include <igl/avg_edge_length.h>
 #include <nlohmann/json.hpp>
+#include <cstdio>
 #include <fstream>
+#include <sstream>
 #include "param/self_intersect.h"
+#include "param/stage_logger.h"
 
 //#define DEBUG_CLOTH_PARAM
 #ifdef DEBUG_CLOTH_PARAM
@@ -28,37 +31,43 @@ ClothParam::ClothParam(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F,
     }
 
     #ifdef CHECK_TOPOLOGY_PARAM
-    std::cout << "Boundary size: " << bnd_.rows() << std::endl;
+    parafashion_log::logDebug("Boundary size: " + std::to_string(bnd_.rows()));
     std::vector<std::vector<int>> bnds;
     igl::boundary_loop(F, bnds);
     if (bnds.size() != 1) 
-        std::cout << "ERROR: wrong topology, number of boundaries = " << bnds.size() << " (should be 1)" << std::endl;
-    if (bnds[0].size() != bnd_.rows())
-        std::cout << "ERROR: wrong boundary size, " << bnds[0].size() << " vs " << bnd_.rows() << std::endl;
+        parafashion_log::logError(
+            "ERROR: wrong topology, number of boundaries = " + std::to_string(bnds.size()) + " (should be 1)");
+    if (!bnds.empty() && bnds[0].size() != static_cast<std::size_t>(bnd_.rows()))
+        parafashion_log::logError(
+            "ERROR: wrong boundary size, " + std::to_string(bnds[0].size()) + " vs " + std::to_string(bnd_.rows()));
     #endif
 
     #ifdef INPUT_CHECKS_PARAM
     bool check_degen = false;
     for (int i=0; i<F.rows(); i++){
         if (F(i,0)==F(i,1) || F(i,0)==F(i,2) || F(i,1)==F(i,2)){
-            std::cout << "ERROR: degenerate face: " << F.row(i) << std::endl;
+            std::ostringstream oss;
+            oss << "ERROR: degenerate face: " << F.row(i);
+            parafashion_log::logError(oss.str());
             check_degen = true;
         }
     }
-    std::cout << "Test degenerate face: " << check_degen << std::endl;
+    parafashion_log::logDebug(std::string("Test degenerate face: ") + (check_degen ? "1" : "0"));
 
     double tol = 10e-6;
     for (int i=0; i<V_3d.rows(); i++){
         for (int j=i+1; j<V_3d.rows(); j++){
             if ((V_3d.row(i) - V_3d.row(j)).norm() < tol){
-                std::cout << "ERROR: duplicate vertices: " << V_3d.row(i) << " vs " << V_3d.row(j) << std::endl;
+                std::ostringstream oss;
+                oss << "ERROR: duplicate vertices: " << V_3d.row(i) << " vs " << V_3d.row(j);
+                parafashion_log::logError(oss.str());
             }
         }
     }
     #endif
 
     #ifdef DEBUG_CLOTH_PARAM
-    std::cout << "Initializing param..." << std::endl;
+    parafashion_log::logDebug("Initializing param...");
     #endif
 
     if (init_type_ == CLOTH_INIT_ARAP){
@@ -77,7 +86,7 @@ ClothParam::ClothParam(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F,
     }
 
     #ifdef DEBUG_CLOTH_PARAM
-    std::cout << "Param initialized." << std::endl;
+    parafashion_log::logDebug("Param initialized.");
     #endif
 
     bool rescale_init = true;
@@ -89,7 +98,8 @@ ClothParam::ClothParam(const Eigen::MatrixXd& V_3d, const Eigen::MatrixXi& F,
     bo_.setSeamSize(seam_size_);
 
     #ifdef DEBUG_CLOTH_PARAM
-    std::cout << "Allocating memory... (" << F.rows() << "," <<  V_3d.rows() << ")" << std::endl;
+    parafashion_log::logDebug(
+        "Allocating memory... (" + std::to_string(F.rows()) + "," + std::to_string(V_3d.rows()) + ")");
     #endif
     bo_.allocateMemory(F.rows(), V_3d.rows());
     
@@ -153,15 +163,21 @@ bool ClothParam::paramAttempt(int max_iter){
 
 void ClothParam::printStretchStats() const {
     if (stretch_u_.rows() < 1) return;
-    std::cout << "Stretch min -> max (avg): " << std::endl;
-    printf("U: %f -> %f (%f)\n", stretch_u_.minCoeff(), stretch_u_.maxCoeff(), stretch_u_.mean());
-    printf("V: %f -> %f (%f)\n", stretch_v_.minCoeff(), stretch_v_.maxCoeff(), stretch_v_.mean());
+    char buf_u[128];
+    char buf_v[128];
+    std::snprintf(buf_u, sizeof(buf_u), "U: %f -> %f (%f)",
+                  stretch_u_.minCoeff(), stretch_u_.maxCoeff(), stretch_u_.mean());
+    std::snprintf(buf_v, sizeof(buf_v), "V: %f -> %f (%f)",
+                  stretch_v_.minCoeff(), stretch_v_.maxCoeff(), stretch_v_.mean());
+    parafashion_log::logInfo("Stretch min -> max (avg): ");
+    parafashion_log::logInfo(buf_u);
+    parafashion_log::logInfo(buf_v);
 };
 
 void vectorSanityCheck(Eigen::VectorXd& vec){
     if (std::isnan(vec.maxCoeff()) ||
         std::isnan(vec.minCoeff())){
-        std::cout << "Sanitizing nan..." << std::endl;
+        parafashion_log::logRateLimited(parafashion_log::RateLimitKey::ClothSanitizingNan);
         vec = Eigen::VectorXd::Constant(vec.rows(), 10e8);
     }
 }
